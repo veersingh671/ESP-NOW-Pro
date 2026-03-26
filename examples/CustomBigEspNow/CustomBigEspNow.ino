@@ -1,33 +1,31 @@
-/* =============================================
-   CustomBigEspNow - Sender with Reliable ACK + Retransmission
-   ============================================= */
+/*
+   CustomBigEspNow - Safe Sender for Large Binary + Text (Fixed Stack Overflow)
+   */
+
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include "CustomBigEspNow.h"
 
-// Receiver MAC
 static const uint8_t RECEIVER_MAC[6] = {0x04, 0xb2, 0x47, 0x83, 0x00, 0x90};
 
 static constexpr uint8_t TARGET_CHANNEL = 1;
 static constexpr uint8_t MAX_RETRIES = 3;
-static constexpr unsigned long ACK_TIMEOUT = 3000;   // 3 seconds
+static constexpr unsigned long ACK_TIMEOUT = 5000;   // 5 seconds for large data
 
-// Global variables for ACK synchronization
 volatile bool ackReceived = false;
 volatile uint32_t lastAckMessageId = 0;
 
-// Promiscuous callback for ACKs
+// Callback for ACK
 void sender_rx_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
   if (type != WIFI_PKT_DATA) return;
   if (!buf) return;
 
   wifi_promiscuous_pkt_t* pkt = reinterpret_cast<wifi_promiscuous_pkt_t*>(buf);
   const uint8_t* frame = pkt->payload;
-  int frame_len = pkt->rx_ctrl.sig_len;
 
-  if (frame_len < 24 + sizeof(CustomHeader)) return;
+  if (pkt->rx_ctrl.sig_len < 24 + sizeof(CustomHeader)) return;
 
   const CustomHeader* hdr = reinterpret_cast<const CustomHeader*>(frame + 24);
 
@@ -36,21 +34,19 @@ void sender_rx_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
 
   const uint8_t* payload = frame + 24 + sizeof(CustomHeader);
 
-  // Check for ACK packet
   if (payload[0] == 0xA1 && payload[1] == 0xC4) {
     uint32_t ackedId;
     memcpy(&ackedId, payload + 4, 4);
-
     ackReceived = true;
     lastAckMessageId = ackedId;
-    Serial.printf("[ACK] Received confirmation for MsgID: %lu\n", ackedId);
+    Serial.printf("[ACK] Received for MsgID: %lu\n", ackedId);
   }
 }
 
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("\n=== CustomBigEspNow Sender - Fixed ACK + Retransmission ===");
+  Serial.println("\n=== CustomBigEspNow Sender - Safe Large Binary Support ===");
 
   WiFi.mode(WIFI_STA);
   WiFi.disconnect(true);
@@ -65,63 +61,78 @@ void setup() {
 
   BigEspNow.begin(TARGET_CHANNEL);
 
-  Serial.print("Receiver MAC: ");
-  for (int i = 0; i < 6; i++) Serial.printf("%02X%s", RECEIVER_MAC[i], i<5 ? ":" : "\n");
-  Serial.println("Sender ready with improved ACK logic\n");
+  Serial.println("Sender ready - Can send 10KB+ safely\n");
 }
 
-bool sendWithAck(const uint8_t* data, size_t len) {
-  static uint32_t messageIdCounter = 1;
-  uint32_t currentMsgId = messageIdCounter++;
+// Safe send function with retry + ACK
+bool sendLargeData(const uint8_t* data, size_t len, uint8_t msgType) {
+  static uint32_t msgCounter = 1;
+  uint32_t currentId = msgCounter++;
 
-  Serial.printf("\n[Send] Starting transmission of %u bytes (MsgID: %lu)\n", len, currentMsgId);
+  Serial.printf("\n[Send] %s | Size: %u bytes | MsgID: %lu\n",
+                (msgType == MSG_TYPE_TEXT ? "TEXT" : 
+                 msgType == MSG_TYPE_BINARY ? "BINARY" : "JSON"), 
+                len, currentId);
 
   for (uint8_t attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    ackReceived = false;                    // Reset flag
-    lastAckMessageId = 0;
+    ackReceived = false;
 
-    Serial.printf("[Attempt %u/%u] Sending message...\n", attempt, MAX_RETRIES);
+    Serial.printf("[Attempt %u/%u] Sending...\n", attempt, MAX_RETRIES);
 
-    bool sent = BigEspNow.send(RECEIVER_MAC, data, len);
+    bool sent = BigEspNow.send(RECEIVER_MAC, data, len, msgType);
     if (!sent) {
-      Serial.println("Failed to queue fragments");
-      delay(400);
+      Serial.println("Failed to send");
+      delay(600);
       continue;
     }
 
-    // Wait for ACK with timeout
-    unsigned long startTime = millis();
-    bool gotAck = false;
-
-    while (millis() - startTime < ACK_TIMEOUT) {
-      if (ackReceived && lastAckMessageId == currentMsgId) {
-        gotAck = true;
-        break;
+    unsigned long start = millis();
+    while (millis() - start < ACK_TIMEOUT) {
+      if (ackReceived && lastAckMessageId == currentId) {
+        Serial.println(" MESSAGE DELIVERED SUCCESSFULLY!");
+        return true;
       }
-      delay(10);
+      delay(20);
     }
 
-    if (gotAck) {
-      Serial.println(" MESSAGE DELIVERED SUCCESSFULLY! (ACK received)");
-      return true;
-    } 
-    Serial.printf("  No ACK received within timeout. Retrying...\n");
-    delay(500);  
+    Serial.println(" Timeout - Retrying...");
+    delay(1000);
   }
 
-  Serial.println(" FAILED: Message not delivered after maximum retries");
+  Serial.println(" Failed after max retries");
   return false;
 }
 
 void loop() {
-  String base = "This is a reliable unicast test with ACK and retransmission support. Working on CustomBigEspNow library. ";
-  String payload = "";
-  for (int i = 0; i < 13; i++) payload += base;
+  static uint32_t counter = 0;
 
-  size_t len = payload.length();
+  // === Test 1: Large Text (every 12 seconds) ===
+  if (millis() % 12000 < 100) {
+    String text = "Large text payload test for CustomBigEspNow library. ";
+    text += "This message is designed to be over 10KB when repeated. ";
+    text += "Testing reliable transmission with ACK and retransmission. ";
 
-  sendWithAck((const uint8_t*)payload.c_str(), len);
+    String largeText = "";
+    for (int i = 0; i < 20; i++) largeText += text;   // ~8-10KB
 
-  Serial.println("-----------------------");
-  delay(6000);   
+    sendLargeData((const uint8_t*)largeText.c_str(), largeText.length(), MSG_TYPE_TEXT);
+  }
+
+  // === Test 2: Binary Data (every 20 seconds) ===
+  if (millis() % 20000 < 100) {
+    const size_t BINARY_SIZE = 10240;        // 10KB binary
+    uint8_t* binaryData = new uint8_t[BINARY_SIZE];   // Allocated on heap (safe!)
+
+    for (size_t i = 0; i < BINARY_SIZE; i++) {
+      binaryData[i] = (i + counter) % 256;
+    }
+
+    Serial.printf("[Binary Test] Sending %u bytes binary data...\n", BINARY_SIZE);
+    sendLargeData(binaryData, BINARY_SIZE, MSG_TYPE_BINARY);
+
+    delete[] binaryData;   // Important: free memory
+    counter++;
+  }
+
+  delay(50);
 }
