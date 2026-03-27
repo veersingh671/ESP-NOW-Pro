@@ -1,6 +1,6 @@
-/* 
-   CustomBigEspNow - Sender for 20KB+ Mixed Binary + Text
-    */
+/* =============================================
+   20KB+ Mixed Binary + Text Sender (Final)
+   ============================================= */
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -10,12 +10,11 @@
 static const uint8_t RECEIVER_MAC[6] = {0x04, 0xb2, 0x47, 0x83, 0x00, 0x90};
 static constexpr uint8_t TARGET_CHANNEL = 1;
 static constexpr uint8_t MAX_RETRIES = 3;
-static constexpr unsigned long ACK_TIMEOUT = 6000;   // 6 seconds
+static constexpr unsigned long ACK_TIMEOUT = 6000;
 
 volatile bool ackReceived = false;
 volatile uint32_t lastAckMessageId = 0;
 
-// Callback to catch ACK
 void sender_rx_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
   if (type != WIFI_PKT_DATA) return;
   if (!buf) return;
@@ -71,7 +70,6 @@ bool sendLargeData(const uint8_t* data, size_t len) {
     }
 
     if (success) break;
-
     Serial.println("   No ACK - Retrying...");
     delay(900 * attempt);
   }
@@ -102,25 +100,22 @@ void setup() {
 }
 
 void loop() {
-  // Create ~22KB mixed data (text + binary)
-  const size_t DATA_SIZE = 22528;   // 22 KB
+  // 22KB mixed binary + text data
+  const size_t DATA_SIZE = 22528;
   uint8_t* bigData = new uint8_t[DATA_SIZE];
 
-  String text = "CustomBigEspNow 20KB+ Test - Mixed Binary + Text | Uttar Pradesh | March 2026 ";
+  String text = "CustomBigEspNow 20KB+ Test - Binary + Text | Uttar Pradesh | March 2026 ";
   size_t textLen = text.length();
 
   for (size_t i = 0; i < DATA_SIZE; i++) {
-    if (i < textLen * 10) {
-      bigData[i] = text[i % textLen];           // Text part
-    } else {
-      bigData[i] = (uint8_t)(i % 251);          // Binary part
-    }
+    if (i < textLen * 12) bigData[i] = text[i % textLen];
+    else bigData[i] = (uint8_t)(i % 251);
   }
 
   sendLargeData(bigData, DATA_SIZE);
 
   delete[] bigData;
 
-  Serial.println("\-----\n");
-  delay(12000);   // 12 seconds between transfers
+  Serial.println("\n----------------------------------------\n");
+  delay(12000);
 }
