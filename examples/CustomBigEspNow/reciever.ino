@@ -1,6 +1,6 @@
-/* =============================================
+/* =
    Final Receiver - Full Size + Multiple Peers
-   ============================================= */
+  */
 
 #include <Arduino.h>
 #include <WiFi.h>
