@@ -1,6 +1,6 @@
-/* =============================================
+/* ESPNOW- custom protocol that break the limit the original protocol 
    20KB+ Mixed Binary + Text Sender (Final)
-   ============================================= */
+   */
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -26,7 +26,6 @@ void sender_rx_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
   const CustomHeader* hdr = reinterpret_cast<const CustomHeader*>(frame + 24);
   const uint8_t expected[4] = CUSTOM_MAGIC_BYTES;
   if (memcmp(hdr->magic, expected, 4) != 0) return;
-
   const uint8_t* payload = frame + 24 + sizeof(CustomHeader);
 
   if (hdr->messageType == MSG_TYPE_ACK && payload[0] == 0xA1 && payload[1] == 0xC4) {
@@ -41,7 +40,6 @@ void sender_rx_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
 bool sendLargeData(const uint8_t* data, size_t len) {
   static uint32_t msgIdCounter = 1000;
   uint32_t msgId = msgIdCounter++;
-
   Serial.printf("\n[SENDING] %u bytes (%.1f KB) | MsgID:%lu\n", len, len/1024.0, msgId);
 
   unsigned long startTime = millis();
@@ -49,9 +47,7 @@ bool sendLargeData(const uint8_t* data, size_t len) {
 
   for (uint8_t attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     ackReceived = false;
-
     Serial.printf("[Attempt %d/%d] Sending %.1f KB...\n", attempt, MAX_RETRIES, len/1024.0);
-
     if (BigEspNow.sendWithId(RECEIVER_MAC, data, len, msgId, MSG_TYPE_BINARY)) {
       Serial.println("   Waiting for ACK...");
 
@@ -81,7 +77,7 @@ bool sendLargeData(const uint8_t* data, size_t len) {
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("\n=== 20KB+ Mixed Binary + Text Sender ===");
+  Serial.println("20KB+ Mixed Binary + Text Sender");
 
   WiFi.mode(WIFI_STA);
   WiFi.disconnect(true);
@@ -104,7 +100,7 @@ void loop() {
   const size_t DATA_SIZE = 22528;
   uint8_t* bigData = new uint8_t[DATA_SIZE];
 
-  String text = "CustomBigEspNow 20KB+ Test - Binary + Text | Uttar Pradesh | March 2026 ";
+  String text = "CustomBigEspNow 20KB+ Test - Binary + Text | Uttar Pradesh | April 2026 ";
   size_t textLen = text.length();
 
   for (size_t i = 0; i < DATA_SIZE; i++) {
