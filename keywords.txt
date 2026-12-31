@@ -1,0 +1,55 @@
+#######################################
+# Syntax Coloring Map For esp-now-pro
+#######################################
+
+#######################################
+# Datatypes (KEYWORD1)
+#######################################
+
+EspNowProClass	KEYWORD1
+EspNowProHeader	KEYWORD1
+EspNowProReceiveCallback	KEYWORD1
+EspNowProAckCallback	KEYWORD1
+
+#######################################
+# Methods and Functions (KEYWORD2)
+#######################################
+
+EspNowPro	KEYWORD2
+begin	KEYWORD2
+end	KEYWORD2
+addPeer	KEYWORD2
+removePeer	KEYWORD2
+hasPeer	KEYWORD2
+peerCount	KEYWORD2
+clearPeers	KEYWORD2
+sendToPeer	KEYWORD2
+send	KEYWORD2
+sendWithId	KEYWORD2
+getLastMessageId	KEYWORD2
+calcCrc	KEYWORD2
+sendAck	KEYWORD2
+enableReceive	KEYWORD2
+disableReceive	KEYWORD2
+update	KEYWORD2
+onReceive	KEYWORD2
+onAck	KEYWORD2
+setAutoAck	KEYWORD2
+setFragmentDelay	KEYWORD2
+setReassemblyTimeout	KEYWORD2
+setMaxMessageSize	KEYWORD2
+getOwnMac	KEYWORD2
+isBroadcastMac	KEYWORD2
+isValidMac	KEYWORD2
+
+#######################################
+# Constants (LITERAL1)
+#######################################
+
+ESP_NOW_PRO_MAX_FRAGMENT_SIZE	LITERAL1
+ESP_NOW_PRO_MAGIC_BYTES	LITERAL1
+ESP_NOW_PRO_MSG_TEXT	LITERAL1
+ESP_NOW_PRO_MSG_BINARY	LITERAL1
+ESP_NOW_PRO_MSG_JSON	LITERAL1
+ESP_NOW_PRO_MSG_ACK	LITERAL1
+ESP_NOW_PRO_MAX_PEERS	LITERAL1
